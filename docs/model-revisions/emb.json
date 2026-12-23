@@ -1,0 +1,36 @@
+{
+  "repo": "Qwen/Qwen3-Embedding-0.6B",
+  "sha": "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3",
+  "files": {
+    "config.json": {
+      "rfilename": "config.json",
+      "blobId": "cef2749ee93607b8f9a58ec72f4f6bfaf874e71d",
+      "size": 727
+    },
+    "model.safetensors": {
+      "rfilename": "model.safetensors",
+      "blobId": "9116264a405846ebfe4e95556b63b1ca07c892a0",
+      "size": 1191586416,
+      "lfs": {
+        "sha256": "0437e45c94563b09e13cb7a64478fc406947a93cb34a7e05870fc8dcd48e23fd",
+        "size": 1191586416,
+        "pointerSize": 135
+      }
+    },
+    "tokenizer.json": {
+      "rfilename": "tokenizer.json",
+      "blobId": "18a4abbf4a408dc534006a455544dcc195f356d2",
+      "size": 11423705,
+      "lfs": {
+        "sha256": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a",
+        "size": 11423705,
+        "pointerSize": 133
+      }
+    },
+    "tokenizer_config.json": {
+      "rfilename": "tokenizer_config.json",
+      "blobId": "7345216a0785dc7086e8c245b2a9d3896ce2b756",
+      "size": 9706
+    }
+  }
+}

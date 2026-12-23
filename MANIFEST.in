@@ -1,0 +1,7 @@
+include LICENSE README.md THIRD_PARTY.md
+recursive-include docs *.md *.json
+recursive-include bench *.py
+recursive-include tests *.py
+recursive-include examples *.jsonl
+recursive-include tools *.ps1
+recursive-include tools *.py

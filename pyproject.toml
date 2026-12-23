@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=79"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xiaojing-memory"
+version = "0.1.0rc1"
+requires-python = ">=3.11"
+description = "Chinese conversational memory retrieval; synthetic-test research snapshot"
+readme = "README.md"
+license = "MIT"
+authors = [{name = "Xiaojing Memory contributors"}]
+dependencies = []
+
+[project.optional-dependencies]
+bge = ["numpy==1.26.4", "onnxruntime==1.32.0", "tokenizers==0.22.2"]
+dense = ["numpy==1.26.4", "onnxruntime==1.32.0", "tokenizers==0.22.2", "safetensors==0.8.0", "transformers==4.57.6", "torch==2.11.0"]
+
+[project.scripts]
+xiaojing-memory = "xiaojing_memory.__main__:main"
+[tool.setuptools.packages.find]
+include = ["xiaojing_memory*"]
+
+[tool.setuptools.package-data]
+"xiaojing_memory.engine.whale_reader" = ["lunar.csv"]
+"xiaojing_memory.engine.xj_continuity._core" = ["lunar.csv"]

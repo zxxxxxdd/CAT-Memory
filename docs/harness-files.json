@@ -1,0 +1,13 @@
+{
+  "harness/bench22/natural.py": "6e9d3642dd11096f7be1be7322bcbf6549272f7bb0798177d662ce13e2b8cd65",
+  "harness/bench22/runner.py": "5b47d61ca59756ed22bb541b8b61b8b8e3718b97d51eee9642829d9175faee18",
+  "harness/bench22/scoring.py": "308a9f0bddea98d817addba8060960eee5433fd903ee0034c9d8b1e270099817",
+  "harness/bench22/release.py": "3e0511bf3352aacb065f234e0bab407e4e3c10f2329f19f79764ebdcdec5f59f",
+  "harness/bench22/systems.py": "49488ace66f50273ce3e64249c968fce0489f79d755ea558aac551e683091de6",
+  "harness/bench22/prices.json": "a10a1e844a8637312c838bfa0d0c980680ab402f1ed8283d51e70c086b9432cb",
+  "harness/bench22/prompts/judge.md": "184a825fe226993bea22666c6a2078dd1f2b16b57eaf44eae9f31706616f7311",
+  "harness/bench22/prompts/natural_confirm.md": "2adb7fb85cd715617648483c1be3c507c06d4b6e9183c50ab6e35c48aa20ddd3",
+  "harness/bench22/prompts/natural_judge.md": "47eeec441000c34ff0ba86ebc9d9d0740dd181d905b2a5d587082e134c510e6d",
+  "harness/bench22/prompts/natural_nat.md": "83aef9c1d09374180218200a7bb53132bf05948ce3180e6bb013f0e65082061f",
+  "harness/bench22/prompts/natural_verify.md": "773f3bdc3d206e1479735b4b525ab81747126007e96101df8cf14f7bd728eaa5"
+}
