@@ -1,6 +1,6 @@
-# CAT — Contextual Associative Trace
+# CAT-Memory — Contextual Associative Trace
 
-CAT（上下文关联溯源）是源于小鲸的长期对话记忆研究架构；原 Python 包名 xiaojing-memory 与运行入口保持兼容。
+CAT-Memory（上下文关联溯源）是源于小鲸的长期对话记忆研究架构；原 Python 包名 xiaojing-memory 与运行入口保持兼容。
 
 给一段按时间排列的中文对话和一个当前问题，返回**此刻可见的旧话原文、它们属于哪些轮次，以及交给答题模型的参考**。它本身不替用户回答问题，不连接 QQ，也不是在线小鲸的生产代码。
 
