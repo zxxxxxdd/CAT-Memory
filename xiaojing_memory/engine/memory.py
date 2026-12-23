@@ -121,20 +121,27 @@ class BGE:
         import native_bge,route_full
         self.route=route_full;self.bg=native_bge;self.embed=encoder()
         self.db=Archive('public','user',p,'bot');self.a=Access(*self.db.binding[:3])
-        self.index=Shelf(self.db);self.assist=Lane();self.vectors=[];self.ids=[];self.batch=[];self.n=0
+        self.index=Shelf(self.db);self.assist=Lane();self.vectors=[];self.ids=[];self.batch=[];self.n=0;self._tail=None
     def add(self,p,a):
         n=a['轮次'];self.n=n
         check(self.db.add(Message(n,'private','user','user',a['用户消息'],a['逻辑时间'],p)),'base archive')
         s=a['助手回复']
         for i,j in chunks(s):self.assist.add(n,s,i,j)
-        for t in self.bg.pieces(a['用户消息']):self.batch.append(t);self.ids.append(n)
-    def flush(self):
-        if self.batch:
-            self.vectors.extend(self.embed(self.batch,16));self.batch=[]
+        self._tail=None
+        for t in self.bg.pieces(a['用户消息']):
+            self.batch.append(t);self.ids.append(n)
+            if len(self.batch)==16:
+                self.vectors.extend(self.embed(self.batch,16));self.batch.clear()
+    def prepare_prefix(self):
+        # Reusable only until the next ingest; never seal a partial document group on a query.
+        if self.batch and self._tail is None:self._tail=list(self.embed(self.batch,16))
+    def view(self):
+        import numpy as np
+        tail=self._tail if self._tail is not None else (list(self.embed(self.batch,16)) if self.batch else [])
+        return np.asarray(self.vectors+tail)
     def first(self,q,at,v,plan):
         import numpy as np
-        self.flush()
-        mat=np.asarray(self.vectors);ids=np.asarray(self.ids)
+        mat=self.view();ids=np.asarray(self.ids)
         sc=mat@self.embed([q])[0]
         vec=self.route.uniq(int(ids[i])for i in np.argsort(-sc,kind='stable')[:500]if sc[i]>.35)[:120]
         req=Request(self.db,self.a,at,q,trusted=True)
@@ -162,19 +169,14 @@ class Semantic:
         doc=list(dense.rawrecords(db._c))
         txt,mp,_=uv.maps(uv.documentation(raw,cards,added))
         qtxt={sha(t.encode()):t for _,_,_,q,_ in qs for t in dense.querytexts(q,{})}
-        both={sha(t.encode()):t for *_,t in doc};both.update(txt);both.update(qtxt)
-        loc={k:j for j,k in enumerate(both)};texts=list(both.values())
-        path=Path(cache)/'vectors'/(signature(list(both))+'.npy')
-        if not path.exists():
-            path.parent.mkdir(parents=True,exist_ok=True)
-            m=model()
-            a=np.concatenate([m.embed(texts[j:j+320]).astype(np.float16)for j in range(0,len(texts),320)])
-            tmp=path.with_suffix('.part')
-            with tmp.open('wb')as f:np.save(f,a)
-            os.replace(tmp,path)
-        a=np.load(path,allow_pickle=False)
-        assert a.shape==(len(both),1024)
-        self.m=object.__new__(dense.Matrix);self.m.q={k:a[loc[k]] for k in qtxt};self.m.doc={}
+        # Document inference groups are fixed by their first authorized visibility.
+        # A later query, unrelated question, or longer history cannot become a batchmate.
+        from stable_vectors import document_matrix, question_vectors
+        groups=defaultdict(dict)
+        for _,_,turn,text in doc:groups[turn][sha(text.encode())]=text
+        for _,turn,_,token,*_ in mp:groups[turn][token]=txt[token]
+        a,loc=document_matrix(groups,model,cache)
+        self.m=object.__new__(dense.Matrix);self.m.q=question_vectors(qtxt,model);self.m.doc={}
         for kind in sorted({v[0]for v in doc}):
             entries=[v for v in doc if v[0]==kind]
             self.m.doc[kind]=(np.array([v[1]for v in entries]),np.array([v[2]for v in entries]),
@@ -182,8 +184,17 @@ class Semantic:
         self.tb=uv.Table(mp,a,loc)
     def bind(self,g,q):
         g.check();assert g.db.binding[2]==self.p and g.first.text==q
-        return self.tb,{sha(t.encode()):self.m.q[sha(t.encode())].astype('f')for t in uv.querytexts(q,{})}
-    def lookup(self,q,plan,v):return self.m.query(self.cut,q,plan,len(v.cards),getattr(self,'card_cut',None))
+        cap=getattr(self,'card_cut',None)
+        table=self.tb if cap is None else _PrefixTable(self.tb,cap)
+        return table,{sha(t.encode()):self.m.q[sha(t.encode())].astype('f')for t in uv.querytexts(q,{})}
+    def lookup(self,q,plan,v):
+        cap=getattr(self,'card_cut',None)
+        # Probe-tail turns have local IDs that can coincide with future main-history IDs.
+        return self.m.query(self.cut if cap is None else min(self.cut,cap),q,plan,len(v.cards),cap)
+
+class _PrefixTable:
+    def __init__(self,table,cap):self.table=table;self.cap=cap
+    def top(self,cut,qv,keep=80):return self.table.top(min(cut,self.cap),qv,keep)
 class Memory:
     """One synthetic conversation. Retrieval does not append questions or answers."""
     def __init__(self,session='example',mode='lite',decide=None,semantic=None):
@@ -205,7 +216,6 @@ class Memory:
         now=stamp(now);n=len(self.raw)
         check(isinstance(question,str)and question.strip(),'question required')
         check(not n or self.raw[-1]['逻辑时间']<=now,'query earlier than indexed data')
-        if self.base:self.base.flush()
         if self.sem:self.sem.cut=n
         self.db._bench_pool=((),[])
         r=self.db._retrieve(question,now,n)if n else None
@@ -259,6 +269,7 @@ def run_many(data,mode='lite',decide=None,cache='.xj-cache'):
                 inst.ingest(h[len(inst.raw)])
                 while ci<len(cs) and cs[ci].visible_at==len(inst.raw):
                     c=cs[ci];check(inst.db.index_card(c.ids,c.k,c.q),'card binding');ci+=1
+            if inst.base:inst.base.prepare_prefix()
             yield j,dict(id=ident,persona=p,question=q,now=t,**inst.recall(q,t))
 def recall(history,question,now,cutoff_turn=None,*,session='example',mode='lite',decide=None,cache='.xj-cache'):
     item=dict(question=question,now=now)

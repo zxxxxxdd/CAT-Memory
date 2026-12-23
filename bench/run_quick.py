@@ -13,6 +13,7 @@ import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
+from copy import copy
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -60,12 +61,12 @@ class NaturalQuick:
     def __init__(self, persona, sem, cards, go, show_tail=False):
         import memory
         self.persona = persona
-        self.sem = sem
+        self.sem = copy(sem)  # immutable vector data shared, per-probe cutoffs not shared
         self.cards = cards
         self.go = go
         self.show_tail = show_tail
         self.name = 'xj-quick' + ('-dialogue' if show_tail else '-ref')
-        self.prefix = memory.Memory(persona, mode='quick', decide=None, semantic=sem)
+        self.prefix = memory.Memory(persona, mode='quick', decide=None, semantic=self.sem)
         self.branch = None
         self.tail = []
         self.cutoff = 0

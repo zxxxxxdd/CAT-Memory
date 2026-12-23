@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xiaojing-memory"
-version = "0.1.0rc1"
+version = "0.1.0rc2"
 requires-python = ">=3.11"
 description = "Chinese conversational memory retrieval; synthetic-test research snapshot"
 readme = "README.md"

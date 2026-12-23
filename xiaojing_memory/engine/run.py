@@ -11,20 +11,25 @@ class Go:
     """Explicit optional decision client. Cache references by the exact typed request."""
     def __init__(self,folder,limit,online):
         self.folder=folder;self.limit=limit;self.online=online;self.count=0
-        self.readonly=os.environ.get('XJ_GO_READONLY')=='1'
-        self.mem={}
-        if self.readonly:
-            d=Path(folder)/'go'
-            if d.exists():
-                for f in sorted(d.glob('*.json')):
-                    try:self.mem[f.stem]=json.loads(f.read_text(encoding='utf-8'))
-                    except Exception:pass
+        # Receipts may be prepared *before* evaluation. Retrieval never writes them.
+        # Keep serialized originals so callers cannot mutate the next replay.
+        self.mem={};self.meter={"provider_dispatches":0,"known_usage_calls":0,"prompt_tokens":0,"completion_tokens":0}
+        d=Path(folder)/'go'
+        if d.is_dir():
+            for f in sorted(d.glob('*.json')):self.mem[f.stem]=f.read_bytes()
+    def _usage(self,usage):
+        if isinstance(usage,dict) and usage:
+            self.meter['known_usage_calls']+=1
+            for k in ('prompt_tokens','completion_tokens'):
+                if type(usage.get(k)) is int:self.meter[k]+=usage[k]
+    def _observe(self,event,usage=None):
+        if event=='attempt':self.meter['provider_dispatches']+=1
+        if event=='response':self._usage(usage)
     def __call__(self,pin,body):
         import go_backend as go
         check(signature(body)==pin and body['model']==go.MODEL,'bad request')
-        path=local_path(self.folder,'go',pin)
-        if not self.readonly and os.path.exists(path):
-            ans=json.loads(Path(path).read_text(encoding='utf-8'))
+        if pin in self.mem:
+            ans=json.loads(self.mem[pin])
             check(ans['request']==pin and go.valid(ans['answers'],body),'wrong cached decision')
             return ans
         if not self.online:
@@ -36,32 +41,24 @@ class Go:
             key=os.environ.get('BAILIAN_API_KEY','').strip()
             check(key,'BAILIAN_API_KEY required when BAILIAN_GO=1')
             self.count+=1
-            a=bailian_go.decide(pin,body,key)
+            a=bailian_go.decide(pin,body,key,observe=self._observe)
             ans={'request':pin,'answers':a}
             check(ans['request']==pin and go.valid(ans['answers'],body),'invalid Bailian decision')
-            if self.readonly:
-                self.mem[pin]=ans;return ans
-            Path(path).parent.mkdir(parents=True,exist_ok=True)
-            tmp=Path(path).with_suffix('.tmp')
-            tmp.write_text(json.dumps(ans,ensure_ascii=False),encoding='utf-8')
-            os.replace(tmp,Path(path))
+            self.mem[pin]=js(ans).encode()
             return ans
         if os.environ.get('XJ_GO_ONLINE')=='1':
             key=os.environ.get('OPENCODE_GO_API_KEY')
             check(key,'set OPENCODE_GO_API_KEY for Go online mode')
             if self.count%20==0:go.usage(key)
             self.count+=1
+            self.meter['provider_dispatches']+=1
             code,z=go.post(body,key)
+            self._usage(z.get('usage'))
             check(code==200,'Go HTTP '+str(code))
             u=z['usage'];check(u['cost']==0 and u['opencode']['billing_source']=='go','unexpected billing, stop')
             check(go.valid(z['answers'],body),'invalid Go response')
             ans={'request':pin,'answers':z['answers']}
-            if self.readonly:
-                self.mem[pin]=ans;return ans
-            Path(path).parent.mkdir(parents=True,exist_ok=True)
-            tmp=Path(path).with_suffix('.tmp')
-            tmp.write_text(json.dumps(ans,ensure_ascii=False),encoding='utf-8')
-            os.replace(tmp,Path(path))
+            self.mem[pin]=js(ans).encode()
             return ans
         if os.environ.get('XJ_ALLOW_HISTORICAL_FALLBACK') != '1':
             raise ValueError('select an authorized decision provider or explicitly opt in to the historical fallback')
@@ -83,8 +80,7 @@ class Go:
                 a[k]={'type':'choice','choice':choice,'probabilities':pr}
         ans={'request':pin,'answers':a}
         check(go.valid(ans['answers'],body),'invalid fallback decision')
-        if self.readonly:
-            self.mem[pin]=ans
+        self.mem[pin]=js(ans).encode()
         return ans
 def batch(path,out,mode='lite',decide=None,cache='.xj-cache',history_root=None):
     path=Path(path).resolve();root=Path(history_root).resolve() if history_root else path.parent
@@ -122,7 +118,7 @@ def batch(path,out,mode='lite',decide=None,cache='.xj-cache',history_root=None):
         for r in answers:f.write(js(r)+'\n')
     print(js(dict(items=len(answers),mode=mode,nonempty=sum(bool(r['used_turns'])for r in answers),
         reviewed=sum(bool(r['requests'])for r in answers),adopted=sum(r['decision']=='ready'for r in answers),
-        new_go_requests=getattr(decide,'count',0),file=str(dest))))
+        new_go_requests=getattr(decide,'count',0),decision_usage=getattr(decide,'meter',{}),file=str(dest))))
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('exam');p.add_argument('out');p.add_argument('--history-root')

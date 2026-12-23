@@ -10,10 +10,6 @@ from pathlib import Path
 
 URL = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions'
 MODEL = 'deepseek-v4.1-flash'
-ROOT = Path(os.environ.get('XJ_RUN_DIR', '.xj-cache'))
-LOG = ROOT / 'bailian_decisions'
-LOG.mkdir(parents=True,exist_ok=True)
-
 SYSTEM = ('你是记忆检索的判定器。输入是一个 JSON：state 为当前问题与候选原话；questions 为若干题。'
           '每题要么 type=choice（给出 criteria 可选键，选一个最合适的键），要么 type=noul（0~1 的小数，表示该原话是否相关且重要）。'
           '请严格按题意、依据 state 回答。只输出一个 JSON 对象：{"answers":{...}}。'
@@ -67,29 +63,21 @@ def _parse(text):
     obj = json.loads(t[s:e + 1])
     return obj.get('answers', obj)
 
-def decide(pin, body, key):
+def decide(pin, body, key, observe=None):
     q = body['questions']
     last = None
     for attempt in range(3):
         try:
+            if observe: observe('attempt')
             resp = _call(body, key, max_tokens=2400 if len(q) > 30 else 1400)
+            if observe: observe('response',resp.get('usage'))
             ch = resp['choices'][0]
             txt = ch['message'].get('content') or ''
             if ch.get('finish_reason') != 'stop':
                 raise ValueError('finish=' + str(ch.get('finish_reason')))
             ans = _expand(_parse(txt), q)
-            u = resp.get('usage') or {}
-            rec = {'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'pin': pin, 'attempt': attempt,
-                   'in': u.get('prompt_tokens', 0), 'out': u.get('completion_tokens', 0),
-                   'finish': ch.get('finish_reason'), 'ok': True}
-            with open(LOG / 'usage.jsonl', 'a', encoding='utf-8') as f:
-                f.write(json.dumps(rec, ensure_ascii=False) + '\n')
             return ans
         except Exception as ex:
             last = repr(ex)[:300]
-            rec = {'ts': time.strftime('%Y-%m-%d %H:%M:%S'), 'pin': pin, 'attempt': attempt,
-                   'ok': False, 'error': last}
-            with open(LOG / 'usage.jsonl', 'a', encoding='utf-8') as f:
-                f.write(json.dumps(rec, ensure_ascii=False) + '\n')
             if attempt < 2: time.sleep(2)
     raise RuntimeError('Bailian decision failed for ' + pin + ': ' + str(last))
