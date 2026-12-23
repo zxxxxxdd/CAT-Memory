@@ -1,0 +1,30 @@
+{
+  "system": "cat-stream-v1",
+  "upstream_harness_commit": "bf16944da69146644d87984f2772f1256a974354",
+  "entry_models": [
+    {
+      "official_gateway_name": "qwen3.7-text-embedding",
+      "dimensions": 2560,
+      "purposes": [
+        "ingest/documents",
+        "retrieve/query"
+      ],
+      "local_weights": false
+    },
+    {
+      "official_gateway_name": "deepseek-v4.1-flash",
+      "temperature": 0,
+      "thinking": "disabled",
+      "max_output_tokens_by_purpose": {
+        "ingest/cards": 540,
+        "ingest/associations": 1080,
+        "retrieve/typed-chat": 3000
+      },
+      "protocol": "chat completions; strict compact JSON, not proprietary Go probabilities"
+    }
+  ],
+  "attached_local_models": [],
+  "reranker": null,
+  "answer_and_judge": "Organizer controls its own models/parameters/prices and charges all phases under the same run.",
+  "result": "unscored independent candidate; synthetic offline contract test only"
+}

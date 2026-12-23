@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xiaojing-memory"
-version = "0.1.0rc2"
+version = "0.1.0rc2+stream.1"
 requires-python = ">=3.11"
 description = "Chinese conversational memory retrieval; synthetic-test research snapshot"
 readme = "README.md"
@@ -13,10 +13,12 @@ authors = [{name = "Xiaojing Memory contributors"}]
 dependencies = []
 
 [project.optional-dependencies]
+bench22 = ["numpy==1.26.4"]
 bge = ["numpy==1.26.4", "onnxruntime==1.32.0", "tokenizers==0.22.2"]
 dense = ["numpy==1.26.4", "onnxruntime==1.32.0", "tokenizers==0.22.2", "safetensors==0.8.0", "transformers==4.57.6", "torch==2.11.0"]
 
 [project.scripts]
+cat-bench22 = "xiaojing_memory.official.__main__:main"
 xiaojing-memory = "xiaojing_memory.__main__:main"
 [tool.setuptools.packages.find]
 include = ["xiaojing_memory*"]
