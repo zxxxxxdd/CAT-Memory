@@ -32,9 +32,17 @@ $natural='<该版本的自然记忆目录>'
 python -B -m xiaojing_memory.official main --release $release --split dev --system cat-stream-v1 --run $run --gateway $gw --sample 3 --workers 1
 python -B -m xiaojing_memory.official natural run --release $release --natural $natural --split dev --system cat-stream-v1 --run $run --gateway $gw --sample 2 --workers 1
 python -B -m xiaojing_memory.official natural judge --release $release --natural $natural --split dev --system cat-stream-v1 --run $run --gateway $gw --sample 2 --workers 1
+# 下面是评测作者的报告步骤，在独立评测 checkout 且本次已不再写账时执行。
+# 此镜像仅给上游 natural summarize 读取；不是新网关、不是另一份计费。
+$ledger=Join-Path $env:PYTHONPATH 'runs/bench22/spend-ledger.jsonl'
+$view=Join-Path $env:PYTHONPATH 'runs/bench22/natural/spend-ledger.jsonl'
+if (Test-Path $view) { throw '请用单独的干净评测 checkout，不覆盖已有自然榜账本' }
+New-Item -ItemType Directory -Force (Split-Path $view) | Out-Null
+Copy-Item -LiteralPath $ledger -Destination $view -ErrorAction Stop
+if ((Get-FileHash $ledger).Hash -ne (Get-FileHash $view).Hash) { throw '账本快照不一致，不生成成绩' }
 python -B -m xiaojing_memory.official natural summarize --release $release --natural $natural --split dev --system cat-stream-v1 --run $run --gateway $gw --sample 2 --workers 1
 ```
-按作者需要另跑 `main --sentinel`、`natural confirm` 和上游 report。**这几个抽样命令不是全榜分，也不是低成本保证**：少量问题也可能需要先摄入几千轮。首次真模型验收宜先用很短的全新合成 release（约 67 轮、3 个检查点），检查组件返回格式、账本、实际墙钟及预算；任何一项不满足即停止，不自动跑完整卷。正式复跑使用作者批准的新盲题、指定的 split、无旧回执/检索输出、同一冷启动协议；不沿用上次输出或调参。账本须在原作者报告程序实际读取的位置，上游默认 `harness/runs/bench22/spend-ledger.jsonl`；归档网关/价目表版本、所有调用、评测 ID、哨兵、失败与汇总，不自行添加成本优惠。系统写入、检索、最终答题、判分均计入上游 run 总上限，命中网关缓存也按规则计入。达到上限依上游停止，本包不续跑或换 ID。
+若有 confirm，请在快照之前完成。该上游版本的主榜读取默认总账、自然榜汇总则固定读取 natural/ 下的账本；不提供相同总账快照会漏算自然榜系统侧开销。上述路径均为评测方，不向参赛进程传递。按作者需要另跑 `main --sentinel`、`natural confirm` 和上游 report。**这几个抽样命令不是全榜分，也不是低成本保证**：少量问题也可能需要先摄入几千轮。首次真模型验收宜先用很短的全新合成 release（约 67 轮、3 个检查点），检查组件返回格式、账本、实际墙钟及预算；任何一项不满足即停止，不自动跑完整卷。正式复跑使用作者批准的新盲题、指定的 split、无旧回执/检索输出、同一冷启动协议；不沿用上次输出或调参。账本须在原作者报告程序实际读取的位置，上游默认 `harness/runs/bench22/spend-ledger.jsonl`；归档网关/价目表版本、所有调用、评测 ID、哨兵、失败与汇总，不自行添加成本优惠。系统写入、检索、最终答题、判分均计入上游 run 总上限，命中网关缓存也按规则计入。达到上限依上游停止，本包不续跑或换 ID。
 
 ## 四、到底复用什么，有什么改变
 历史按原 SessionReader、sleep_clean 块边界和卡片解析、Batcher 与 near/far 关联表处理；原生 BGE 首排**排序逻辑**、dense.Matrix、证据选择、两阶段 typed 判据继续使用。向量几何不再是旧本地 BGE/Qwen，统一改成官方网关 Qwen embedding（2560 维）；卡片、联想、决策用官方网关 DeepSeek flash。typed 的 compact JSON choice 仅按 RC2 已有 fallback 扩展概率，**不是原生 Go 回执或模型置信概率**。详细清单见 [official-stream-models.json](official-stream-models.json)。真正的模型质量、费用、失败率、时延与新盲题成绩均未测，不能借用 RC2 或旧分。

@@ -158,6 +158,15 @@ def run(h,evidence=None):
                 with mock.patch.object(sys,'argv',av):
                     runpy.run_module('xiaojing_memory.official',run_name='__main__')
         cli_rows=[json.loads(l) for l in next(outer.rglob('turns.jsonl')).read_text('utf8').splitlines()]
+        # Upstream natural summary reads a *different reporting path*. Mirror an immutable ledger
+        # snapshot at the evaluator side; do not create a second live gateway, cap or ledger.
+        import shutil
+        view=outer/'runs'/'bench22'/'natural'/'spend-ledger.jsonl'
+        view.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(ledger,view)
+        assert dig(view.read_bytes())==dig(ledger.read_bytes())
+        with mock.patch.object(natural,'ROOT',str(outer)):
+            natural_C=natural.system_cost('cli',NAME,'dev',cli_rows)
+        assert natural_C['ingest']>0 and natural_C['retrieve']>0
         clisent=json.loads(next(outer.rglob('sentinel-enforced.json')).read_text('utf8'))
         assert len(cli_rows)==3 and clisent['n_points']==2 and clisent['n_leaks']==0
         assert all(not x['leak_turns_after_visible'] for x in cli_rows)
@@ -251,7 +260,7 @@ def run(h,evidence=None):
             for src,name in [(main/'contexts.jsonl','synthetic-main-contexts.jsonl'),(main/'sentinel-enforced.json','main-sentinel.json'),(next(outer.rglob('sentinel-enforced.json')),'cli-sentinel.json'),(next(outer.rglob('turns.jsonl')),'natural-cli.jsonl'),(ledger,'synthetic-organizer-ledger.jsonl')]:
                 shutil.copyfile(src,evidence/name)
         after=snap(ROOT);assert before==after,'entrant tree changed'
-        return {'fixture':'synthetic only; no real model or fee','harness_commit':UPSTREAM_COMMIT,
+        return {'fixture':'synthetic only; no real model or fee','official_natural_reporting_view_C':natural_C,'harness_commit':UPSTREAM_COMMIT,
                 'harness_files':PINS,'main_cutoffs':[x['cutoff_turn'] for x in out],
                 'main_uses':[x['used_turns'] for x in out], 'main_result_meta':[x['meta'] for x in out],
                 'source_prompt_hashes':[x['prompt_sha256'] for x in out],
